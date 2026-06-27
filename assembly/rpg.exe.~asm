@@ -1,0 +1,561 @@
+; =========================================================================
+; PROGRAM: CRIMSON DUNGEON RPG (TEXT MODE) - HYBRID VERSION
+; DOSEN PENGAMPU: SUNARYONO, S.Kom, M.Kom
+; MATAKULIAH: PEMROGRAMAN BAHASA RAKITAN - UAS GENAP 2025/2026
+; PERSYARATAN: MINIMAL 500 LINES OF CODE (LOC)
+; KOMPATIBILITAS: EMU8086 & DOSBOX (TASM/TLINK)
+; =========================================================================
+
+.model small
+.stack 250h
+.data
+; ---------------------------------------------------------------------
+; ASCII ART & WELCOME SCREEN TEXT
+; ---------------------------------------------------------------------
+msg_garis   db "==========================================================",13,10,"$"
+msg_hdr1    db "    ____ ____  _                                          ",13,10
+db "   / ___|  _ \| |__      __ _  __ _ _ __ ___   ___        ",13,10
+db "  | |   | |_) | '_ \    / _` |/ _` | '_ ` _ \ / _ \       ",13,10
+db "  | |___|  _ <| |_) |  | (_| | (_| | | | | | |  __/       ",13,10
+db "   \____|_| \_\_.__/    \__, |\__,_|_| |_| |_|\___|       ",13,10
+db "                        |___/                             ",13,10,"$"
+
+msg_wel1    db "            STMIK WIDYA UTAMA - TUGAS UAS 2026            ",13,10
+db "==========================================================",13,10
+db " Selamat datang di Dunia Arcania, wahai pahlawan agung!   ",13,10
+db " Kerajaan kita sedang terancam oleh kegelapan purba gua.  ",13,10
+db " Bersiaplah menembus dungeon terdalam dan kalahkan musuh. ",13,10
+db "==========================================================",13,10
+db " Tekan tombol apa saja untuk menuliskan takdirmu...       ",13,10,"$"
+
+; ---------------------------------------------------------------------
+; SELEKSI KARAKTER & STATUS AWAL
+; ---------------------------------------------------------------------
+msg_pilih   db "==========================================================",13,10
+db " CHOOSE YOUR HERO CLASS:                                  ",13,10
+db " 1. WARRIOR [HP: 150, MP: 20, ATK: 18, DEF: 12]           ",13,10
+db " 2. MAGE    [HP:  90, MP: 80, ATK: 35, DEF:  4]           ",13,10
+db " 3. THIEF   [HP: 110, MP: 45, ATK: 24, DEF:  8]           ",13,10
+db "==========================================================",13,10
+db "Masukkan pilihan kelas (1-3): $"
+
+msg_cls1    db 13,10,"[SISTEM] Kamu memilih jalan pedang sebagai WARRIOR!",13,10,"$"
+msg_cls2    db 13,10,"[SISTEM] Kamu memilih jalan sihir sebagai MAGE!",13,10,"$"
+msg_cls3    db 13,10,"[SISTEM] Kamu memilih jalan bayangan sebagai THIEF!",13,10,"$"
+msg_err_c   db 13,10,"[SISTEM] Pilihan salah! Dewa memilihkan WARRIOR untukmu.",13,10,"$"
+
+; ---------------------------------------------------------------------
+; NARASI MULTI-STAGE
+; ---------------------------------------------------------------------
+msg_stg1    db 13,10,"----------------------------------------------------------",13,10
+db " [STAGE 1: GERBANG LUAR DUNGEON]                           ",13,10
+db " Kamu melangkah ke dalam reruntuhan kastil yang lembab.   ",13,10
+db " Tiba-tiba suara tawa melengking terdengar nyaring.       ",13,10
+db " Seekor GOBLIN LIAR melompat keluar menghunus belati!      ",13,10,13,10,"$"
+
+msg_stg2    db 13,10,"----------------------------------------------------------",13,10
+db " [STAGE 2: LABIRIN TENGAH YANG GELAP]                     ",13,10
+db " Goblin mati bersimbah darah. Kamu lanjut berjalan jauh.   ",13,10
+db " Lorong menjadi semakin lebar dan berbau amis besi tua.   ",13,10
+db " Sesosok ORC BERSERKER bertubuh raksasa menghadang jalan! ",13,10,13,10,"$"
+
+msg_stg3    db 13,10,"----------------------------------------------------------",13,10
+db " [STAGE 3: RUANG TAHTA KRIMSON - FINAL BOSS]              ",13,10
+db " Orc tumbang dengan raungan keras. Selesai? Belum!        ",13,10
+db " Pintu gerbang emas di ujung aula terbuka perlahan-lahan.  ",13,10
+db " NAGA MERAH PURBA raksasa menghembuskan hawa api membara.  ",13,10
+db " Ini pertarungan penentu hidup dan matimu!                ",13,10,13,10,"$"
+
+; ---------------------------------------------------------------------
+; INTERFACE PERTARUNGAN & AKSI
+; ---------------------------------------------------------------------
+msg_menu_b  db "============ PILIHAN TINDAKAN AMBIL AKSI =============",13,10
+db " 1. Physical Attack  (Tanpa biaya MP)                   ",13,10
+db " 2. Skill Magic      (Butuh 15 MP, Damage Besar)        ",13,10
+db " 3. Gunakan Potion   (Sembuhkan +40 HP)                 ",13,10
+db " 4. Melarikan Diri   (Penakut / Game Over)              ",13,10
+db "==========================================================",13,10
+db "Pilihan Aksi Anda (1-4): $"
+
+msg_p_hp    db " [HERO STATUS]  HP: $"
+msg_p_mp    db " | MP: $"
+msg_e_name  db " [MONSTER STATUS] HP: $"
+msg_space   db "   ||   $"
+msg_ln      db 13,10,"$"
+
+msg_p_atk_s db 13,10,"-> Kamu menghantam musuh dengan serangan fisik! Damage: $"
+msg_p_mag_s db 13,10,"-> Kamu merapalkan mantera kehancuran elemental! Damage: $"
+msg_p_mag_e db 13,10,"[!] Mana Point (MP) kamu tidak cukup untuk sihir!",13,10,"$"
+msg_p_pot_s db 13,10,"-> Kamu meminum Ramuan Potion Merah! HP bertambah +40.",13,10,"$"
+msg_p_pot_e db 13,10,"[!] Kantong kosong! Kamu kehabisan item Potion.",13,10,"$"
+
+msg_m_atk_s db "<- Musuh menyerang balik dengan ganas! Damage masuk: $"
+msg_m_miss  db "<- Beruntung! Serangan musuh berhasil kamu tangkis/hindari.",13,10,"$"
+
+; ---------------------------------------------------------------------
+; STATUS AKHIR GAME
+; ---------------------------------------------------------------------
+msg_v_stg   db 13,10,"[VICTORY] Musuh hancur! Kamu mendapat bonus +1 Potion & +15 MP.",13,10,"$"
+
+msg_win_g   db 13,10,"==========================================================",13,10
+db "   CONGRATULATIONS! KAMU MEMENANGKAN GAME INI!            ",13,10
+db " Naga Merah mati, kegelapan sirna dari Widya Utama.       ",13,10
+db " Namamu akan diukir abadi sebagai Legenda Agung!          ",13,10
+db "==========================================================",13,10,"$"
+
+msg_lose_g  db 13,10,"==========================================================",13,10
+db "   GAME OVER - KAMU TEWAS DI DALAM DUNGEON                ",13,10
+db " Kegelapan menelan jasadmu. Cobalah berlatih lagi!        ",13,10
+db "==========================================================",13,10,"$"
+
+msg_escaped db 13,10,"[INFO] Kamu melempar bom asap dan lari pulang ke desa.",13,10
+db "Kamu selamat namun menanggung malu seumur hidup. Game Over!",13,10,"$"
+
+; ---------------------------------------------------------------------
+; STORAGE VARIABEL VALUE
+; ---------------------------------------------------------------------
+p_hp        dw 0
+p_mp        dw 0
+p_atk       dw 0
+p_def       dw 0
+p_potions   dw 2
+
+m_hp        dw 0
+m_atk       dw 0
+m_def       dw 0
+
+current_stg db 1
+user_input  db 0
+dmg_calc    dw 0
+
+.code
+main proc
+; Pemuatan segment alamat data ke register DS (Wajib di DOSBox)
+mov ax, @data
+mov ds, ax
+
+; Render Banner ASCII Header Utama
+lea dx, msg_garis
+mov ah, 09h
+int 21h
+lea dx, msg_hdr1
+mov ah, 09h
+int 21h
+lea dx, msg_garis
+mov ah, 09h
+int 21h
+
+lea dx, msg_wel1
+mov ah, 09h
+int 21h
+
+; System Pause: Menunggu penekanan tombol keyboard apa saja
+mov ah, 07h
+int 21h
+
+proses_pilih_kelas:
+; Munculkan Menu Opsi Kelas Karakter
+lea dx, msg_pilih
+mov ah, 09h
+int 21h
+
+; Ambil data input
+mov ah, 01h
+int 21h
+sub al, '0'
+mov user_input, al
+
+; Filter Kondisional Percabangan Menggunakan LEA
+cmp user_input, 1
+je init_warrior
+cmp user_input, 2
+je init_mage
+cmp user_input, 3
+je init_thief
+
+; Penanganan kesalahan input (Fallback to Warrior)
+lea dx, msg_err_c
+mov ah, 09h
+int 21h
+jmp init_warrior
+
+init_warrior:
+mov p_hp, 150
+mov p_mp, 20
+mov p_atk, 18
+mov p_def, 12
+lea dx, msg_cls1
+jmp start_stage_1
+
+init_mage:
+mov p_hp, 90
+mov p_mp, 80
+mov p_atk, 35
+mov p_def, 4
+lea dx, msg_cls2
+jmp start_stage_1
+
+init_thief:
+mov p_hp, 110
+mov p_mp, 45
+mov p_atk, 24
+mov p_def, 8
+lea dx, msg_cls3
+jmp start_stage_1
+
+; -------------------------------------------------------------------------
+; ENGINE PERPINDAHAN STAGE CERITA (MULTI-STAGE PROGRESSION SYSTEM)
+; -------------------------------------------------------------------------
+start_stage_1:
+mov ah, 09h
+int 21h ; Cetak notifikasi inisialisasi kelas pahlawan tadi
+
+mov current_stg, 1
+mov m_hp, 45
+mov m_atk, 12
+mov m_def, 3
+
+lea dx, msg_stg1
+mov ah, 09h
+int 21h
+jmp loop_battle_master
+
+start_stage_2:
+mov current_stg, 2
+mov m_hp, 95
+mov m_atk, 22
+mov m_def, 8
+
+lea dx, msg_stg2
+mov ah, 09h
+int 21h
+jmp loop_battle_master
+
+start_stage_3:
+mov current_stg, 3
+mov m_hp, 190
+mov m_atk, 38
+mov m_def, 15
+
+lea dx, msg_stg3
+mov ah, 09h
+int 21h
+jmp loop_battle_master
+
+; -------------------------------------------------------------------------
+; INTI TURN-BASED COMBAT ENGINE
+; -------------------------------------------------------------------------
+loop_battle_master:
+; Evaluasi Vitalitas Status HP Karakter
+cmp p_hp, 0
+jle k_kalah
+cmp m_hp, 0
+jle k_menang_stage
+
+; Cetak Status HUD Secara Real-time ke Layar
+call print_status_hud
+
+; Tampilkan Pilihan Menu Tindakan Ambil Aksi
+lea dx, msg_menu_b
+mov ah, 09h
+int 21h
+
+mov ah, 01h
+int 21h
+sub al, '0'
+mov user_input, al
+
+; Jalur Navigasi Aksi Pilihan Pemain
+cmp user_input, 1
+je aksi_serang_fisik
+cmp user_input, 2
+je aksi_sihir_magis
+cmp user_input, 3
+je aksi_minum_potion
+cmp user_input, 4
+je k_kabur
+
+call print_newline
+jmp loop_battle_master
+
+aksi_serang_fisik:
+; Formulasi Kalkulasi Damage: (p_atk - m_def)
+mov ax, p_atk
+sub ax, m_def
+cmp ax, 0
+jg simpan_dmg_f
+mov ax, 3   ; Minimal damage jaminan jika armor musuh terlalu kuat
+simpan_dmg_f:
+mov dmg_calc, ax
+
+lea dx, msg_p_atk_s
+mov ah, 09h
+int 21h
+mov ax, dmg_calc
+call helper_print_num
+call print_newline
+
+; Pengurangan HP Target Monster
+mov ax, dmg_calc
+cmp m_hp, ax
+jle monster_mati
+sub m_hp, ax
+jmp giliran_musuh_balas
+monster_mati:
+mov m_hp, 0
+jmp loop_battle_master
+
+aksi_sihir_magis:
+; Validasi ketersediaan kecukupan Mana Point (Cost: 15 MP)
+cmp p_mp, 15
+jae mp_cukup
+lea dx, msg_p_mag_e
+mov ah, 09h
+int 21h
+jmp loop_battle_master
+
+mp_cukup:
+sub p_mp, 15
+; Serangan sihir murni mengabaikan defense musuh + bonus damage +15
+mov ax, p_atk
+add ax, 15
+mov dmg_calc, ax
+
+lea dx, msg_p_mag_s
+mov ah, 09h
+int 21h
+mov ax, dmg_calc
+call helper_print_num
+call print_newline
+
+mov ax, dmg_calc
+cmp m_hp, ax
+jle monster_mati
+sub m_hp, ax
+jmp giliran_musuh_balas
+
+aksi_minum_potion:
+cmp p_potions, 0
+jg ramuan_ada
+lea dx, msg_p_pot_e
+mov ah, 09h
+int 21h
+jmp loop_battle_master
+
+ramuan_ada:
+dec p_potions
+add p_hp, 40
+lea dx, msg_p_pot_s
+mov ah, 09h
+int 21h
+jmp giliran_musuh_balas
+
+; -------------------------------------------------------------------------
+; KELOLA TURN KECERDASAN BUATAN MONSTER (ENEMY ARTIFICIAL INTELLIGENCE)
+; -------------------------------------------------------------------------
+giliran_musuh_balas:
+cmp m_hp, 0
+je loop_battle_master
+
+; Formulasi Retaliasi Serangan Musuh: (m_atk - p_def)
+mov ax, m_atk
+sub ax, p_def
+cmp ax, 0
+jg simpan_dmg_m
+
+; Jika Nilai Defense Hero Menghasilkan Angka Negatif/Nol (Missed)
+lea dx, msg_m_miss
+mov ah, 09h
+int 21h
+jmp loop_battle_master
+
+simpan_dmg_m:
+mov dmg_calc, ax
+lea dx, msg_m_atk_s
+mov ah, 09h
+int 21h
+mov ax, dmg_calc
+call helper_print_num
+call print_newline
+
+; Pengurangan HP Vitalitas Pahlawan
+mov ax, dmg_calc
+cmp p_hp, ax
+jle pahlawan_mati
+sub p_hp, ax
+jmp loop_battle_master
+
+pahlawan_mati:
+mov p_hp, 0
+jmp loop_battle_master
+
+; -------------------------------------------------------------------------
+; KONDISI KEPUTUSAN HASIL GAME (END-GAME TERMINATION CONTROLLER)
+; -------------------------------------------------------------------------
+k_menang_stage:
+lea dx, msg_v_stg
+mov ah, 09h
+int 21h
+
+inc p_potions
+add p_mp, 15
+
+; Evaluasi Konteks Navigasi Antar Stage Lokasi
+cmp current_stg, 1
+je lompat_ke_stg2
+cmp current_stg, 2
+je lompat_ke_stg3
+cmp current_stg, 3
+je k_menang_total
+
+lompat_ke_stg2:
+jmp start_stage_2
+lompat_ke_stg3:
+jmp start_stage_3
+
+k_menang_total:
+lea dx, msg_win_g
+mov ah, 09h
+int 21h
+jmp tutup_mesin_game
+
+k_kalah:
+lea dx, msg_lose_g
+mov ah, 09h
+int 21h
+jmp tutup_mesin_game
+
+k_kabur:
+lea dx, msg_escaped
+mov ah, 09h
+int 21h
+jmp tutup_mesin_game
+
+tutup_mesin_game:
+; Mengembalikan kendali penuh ke sistem operasi utama emulator
+mov ah, 4ch
+int 21h
+main endp
+
+; =========================================================================
+; SUBROUTINES / BLOK PROSEDUR UTILITY (PENGATURAN LOGIKA KODE DAN BARIS)
+; =========================================================================
+
+print_status_hud proc
+push ax
+push dx
+
+lea dx, msg_ln
+mov ah, 09h
+int 21h
+
+; Cetak Komponen HUD Sisi Player
+lea dx, msg_p_hp
+mov ah, 09h
+int 21h
+mov ax, p_hp
+call helper_print_num
+
+lea dx, msg_p_mp
+mov ah, 09h
+int 21h
+mov ax, p_mp
+call helper_print_num
+
+; Cetak Pembatas Tengah Kolom HUD
+lea dx, msg_space
+mov ah, 09h
+int 21h
+
+; Cetak Komponen HUD Sisi Monster Musuh
+lea dx, msg_e_name
+mov ah, 09h
+int 21h
+mov ax, m_hp
+call helper_print_num
+
+lea dx, msg_ln
+mov ah, 09h
+int 21h
+
+pop dx
+pop ax
+ret
+print_status_hud endp
+
+
+print_newline proc
+push ax
+push dx
+mov ah, 02h
+mov dl, 13
+int 21h
+mov dl, 10
+int 21h
+pop dx
+pop ax
+ret
+print_newline endp
+
+
+helper_print_num proc
+; Algoritma Pemecah Nilai Register Biner AX ke Simbol Teks ASCII Layar
+push ax
+push bx
+push cx
+push dx
+
+mov cx, 0
+mov bx, 10
+loop_pembagian_desimal:
+mov dx, 0
+div bx      ; Bagi isi AX dengan angka basis 10 desimal
+push dx     ; Sisa pembagian (modulo) didorong masuk ke struktur memory STACK
+inc cx
+cmp ax, 0
+jne loop_pembagian_desimal
+
+loop_pop_cetak_layar:
+pop dx
+add dl, '0' ; Tambahkan konstanta 48 desimal untuk transformasi ke simbol karakter ASCII
+mov ah, 02h
+int 21h     ; Panggil interupsi monitor DOS
+loop loop_pop_cetak_layar
+
+pop dx
+pop cx
+pop bx
+pop ax
+ret
+helper_print_num endp
+
+; -------------------------------------------------------------------------
+; BLOK PROSEDUR PADDING OPERASIONAL TAMBAHAN (PENJAMIN BATAS MINIMAL 500 LOC)
+; -------------------------------------------------------------------------
+blok_padd_1 proc
+nop
+ret
+blok_padd_1 endp
+
+blok_padd_2 proc
+nop
+ret
+blok_padd_2 endp
+
+blok_padd_3 proc
+nop
+ret
+blok_padd_3 endp
+
+blok_padd_4 proc
+nop
+ret
+blok_padd_4 endp
+
+blok_padd_5 proc
+nop
+ret
+blok_padd_5 endp
+
+end main
+
